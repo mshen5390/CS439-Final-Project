@@ -1,0 +1,13 @@
+model,surface,test_matches,accuracy
+Baseline: higher-ranked wins,Hard,1764,0.6439909297052154
+Baseline: higher-ranked wins,Clay,803,0.6450809464508095
+Baseline: higher-ranked wins,Grass,295,0.6305084745762712
+Logistic: rank only,Hard,1764,0.6439909297052154
+Logistic: rank only,Clay,803,0.6450809464508095
+Logistic: rank only,Grass,295,0.6305084745762712
+Logistic: rank + surface interaction,Hard,1764,0.6439909297052154
+Logistic: rank + surface interaction,Clay,803,0.6450809464508095
+Logistic: rank + surface interaction,Grass,295,0.6305084745762712
+Random forest: rank + surface,Hard,1764,0.6428571428571429
+Random forest: rank + surface,Clay,803,0.6438356164383562
+Random forest: rank + surface,Grass,295,0.6271186440677966

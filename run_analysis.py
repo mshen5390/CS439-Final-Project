@@ -23,14 +23,27 @@ from sklearn.preprocessing import StandardScaler
 
 #settings for the project folder, data folder, and results folder, 
 #easily changed if I move the project somewhere else
-PROJECT_FOLDER = Path(__file__).resolve().parent
-DATA_FOLDER = PROJECT_FOLDER / "data"
-RESULTS_FOLDER = PROJECT_FOLDER / "results"
-RESULTS_FOLDER.mkdir(exist_ok=True)
+DATASET_NAME = "2020-2025"
 
-YEARS = [2015, 2016, 2017, 2018, 2019]
-TRAIN_YEARS = [2015, 2016, 2017, 2018]
-TEST_YEAR = 2019
+PROJECT_FOLDER = Path(__file__).resolve().parent
+DATA_FOLDER = PROJECT_FOLDER / "data" / DATASET_NAME
+RESULTS_FOLDER = PROJECT_FOLDER / "results" / DATASET_NAME
+
+csv_files = sorted(DATA_FOLDER.glob("atp_matches_*.csv"))
+
+YEARS = []
+
+for file in csv_files:
+    year = int(file.stem.split("_")[-1])
+    YEARS.append(year)
+
+YEARS.sort()
+
+TEST_YEAR = YEARS[-1]
+TRAIN_YEARS = YEARS[:-1]
+
+RESULTS_FOLDER.mkdir(parents=True, exist_ok=True)
+
 SURFACES = ["Hard", "Clay", "Grass"]
 SEED = 439
 
@@ -163,7 +176,7 @@ def graph_surface_win_rates(summary):
         y_position = bar.get_height() + 1
         plt.text(x_position, y_position, f"{win_rate * 100:.1f}%", ha="center")
 
-    plt.title("2015–2019: Higher-ranked player win rate by surface")
+    plt.title(f"{DATASET_NAME}: Higher-ranked player win rate by surface")
     plt.ylabel("Win percentage")
     plt.ylim(0, 85)
     save_graph("01_surface_win_rate.png")
@@ -173,7 +186,7 @@ def graph_match_counts(summary):
     #check whether the three surfaces have similar sample sizes
     plt.figure(figsize=(7, 4))
     plt.bar(summary.index, summary["matches"])
-    plt.title("2015–2019: Number of matches by surface")
+    plt.title(f"{DATASET_NAME}: Number of matches by surface")
     plt.ylabel("Number of matches")
     save_graph("02_matches_by_surface.png")
 
@@ -202,7 +215,7 @@ def graph_ranking_gaps(matches):
         one_surface = one_surface.set_index("gap_group").reindex(gap_labels)
         plt.plot(gap_labels, one_surface["mean"] * 100, marker="o", label=surface)
 
-    plt.title("Higher-ranked win rate by ranking gap")
+    plt.title(f"{DATASET_NAME}: Higher-ranked win rate by ranking gap")
     plt.xlabel("Difference between ATP rankings")
     plt.ylabel("Higher-ranked player win percentage")
     plt.legend()
@@ -222,7 +235,7 @@ def graph_win_rate_by_year(matches):
         one_surface = yearly[yearly["surface"] == surface]
         plt.plot(one_surface["season"], one_surface["mean"] * 100,
                  marker="o", label=surface)
-    plt.xticks(YEARS)
+    plt.xticks(sorted(matches["season"].unique()))
     plt.xlabel("Season")
     plt.ylabel("Higher-ranked win percentage")
     plt.title("Higher-ranked player win rate over time")
@@ -353,7 +366,7 @@ def save_model_comparison(metric_table):
     plt.xlabel("Test accuracy (%)")
     plt.xlim(0, 100)
     plt.gca().invert_yaxis()
-    plt.title("Model comparison: testing on 2019 matches")
+    plt.title(f"Model comparison: testing on {TEST_YEAR} matches")
     save_graph("04_model_comparison.png")
 
 
@@ -373,12 +386,12 @@ def check_errors_by_surface(test_matches, actual, model_predictions):
             })
 
     pd.DataFrame(comparisons).to_csv(
-        RESULTS_FOLDER / "accuracy_by_surface_2019.csv", index=False
+        RESULTS_FOLDER / f"accuracy_by_surface_{TEST_YEAR}.csv", index=False
     )
 
 
 def train_and_test_models(prepared):
-    #train on 2015–2018 matches and test on 2019 matches, saving the results to CSVs and graphs
+    #train the three models on the training years and test them on the test year, saving the results to CSVs and graphs
     train = prepared[prepared["season"].isin(TRAIN_YEARS)].copy()
     test = prepared[prepared["season"] == TEST_YEAR].copy()
     if train.empty or test.empty:
@@ -425,7 +438,13 @@ def train_and_test_models(prepared):
         probability_results[model_name] = probabilities
 
     metrics_table = pd.DataFrame(metric_rows)
-    metrics_table.to_csv(RESULTS_FOLDER / "model_metrics_2019_test.csv", index=False)
+
+    #Add information about the dataset used for each result
+    metrics_table.insert(0, "dataset", DATASET_NAME)
+    metrics_table.insert(1, "train_years", f"{TRAIN_YEARS[0]}-{TRAIN_YEARS[-1]}")
+    metrics_table.insert(2, "test_year", TEST_YEAR)
+
+    metrics_table.to_csv(RESULTS_FOLDER / f"model_metrics_{TEST_YEAR}_test.csv", index=False)
 
     #keep the model's predictions and probabilities alongside the match info for later analysis
     predictions_table = test[[
@@ -440,11 +459,11 @@ def train_and_test_models(prepared):
         predictions_table[f"{short_name}_probability"] = probability_results[model_name]
         save_confusion_chart(model_name, y_test, predicted)
 
-    predictions_table.to_csv(RESULTS_FOLDER / "2019_test_predictions.csv", index=False)
+    predictions_table.to_csv(RESULTS_FOLDER / f"{TEST_YEAR}_test_predictions.csv", index=False)
     check_errors_by_surface(test, y_test, prediction_results)
     save_model_comparison(metrics_table)
 
-    print("\n2019 test results (training was 2015–2018):")
+    print(f"\n{TEST_YEAR} test results (training was {TRAIN_YEARS}):")
     print(metrics_table.to_string(index=False, float_format=lambda x: f"{x:.4f}"))
     return metrics_table
 
